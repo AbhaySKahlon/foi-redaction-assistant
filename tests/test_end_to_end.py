@@ -23,7 +23,6 @@ SAMPLE = Path(__file__).resolve().parent.parent / "samples" / "briefing_note.pdf
 FAKE_REPLIES = {
     "Page 1": [
         ("Priya Ramanathan", "personal_identifier", "s47F", 0.9),
-        ("Ramanathan", "personal_identifier", "s47F", 0.85),
         ("was on stress leave in February", "health", "s47F", 0.85),
         ("Ms Ramanathan's bank details", "financial", "s47F", 0.9),  # not on the page
     ],
@@ -68,8 +67,9 @@ def test_full_run(client):
     assert (
         by_text["Legal advice from the Australian Government Solicitor"].exemption == Exemption.S42
     )
-    # "Ramanathan" is kept: "Ms Ramanathan lodged…" isn't covered by "Priya Ramanathan".
-    assert "Ramanathan" in by_text
+    # Like the real Agentaus, the fake one only names "Priya Ramanathan" in full.
+    # The name safety net must still catch "Ms Ramanathan lodged a complaint…".
+    assert by_text["Ramanathan"].source == Source.NAME_FOLLOW_UP
 
     # Officer: approve everything except the low-confidence ABN and deliberative line.
     set_decisions(result.suggestions, Decision.REJECTED, page=1, min_confidence=0.0)

@@ -47,6 +47,7 @@ EXEMPTION_LABELS: dict[Exemption, str] = {
 class Source(StrEnum):
     RULE = "rule"
     AGENTAUS = "agentaus"
+    NAME_FOLLOW_UP = "name_follow_up"  # other mentions of a name another detector found
     MANUAL = "manual"
 
 

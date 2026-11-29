@@ -9,6 +9,7 @@ from .detectors import detect_with_agentaus, detect_with_rules
 from .extract import locate, open_pdf, page_texts
 from .merge import drop_covered, merge_findings
 from .models import Finding, Suggestion
+from .names import follow_up_mentions
 
 
 @dataclass
@@ -53,8 +54,12 @@ def scan_pdf(data: bytes, client: AgentausClient | None = None) -> ScanResult:
                 continue
             suggestions.append(Suggestion(**f.model_dump(), boxes=boxes))
 
+        suggestions = drop_covered(suggestions)
+        # Safety net: other mentions (e.g. "Ms Ramanathan") of names flagged above.
+        suggestions += follow_up_mentions(doc, suggestions)
+
     return ScanResult(
-        suggestions=drop_covered(suggestions),
+        suggestions=suggestions,
         warnings=warnings,
         page_count=len(pages),
         unchecked_pages=unchecked,

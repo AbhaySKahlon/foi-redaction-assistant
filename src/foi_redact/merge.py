@@ -19,7 +19,7 @@ def merge_findings(findings: list[Finding]) -> list[Finding]:
     return sorted(best.values(), key=lambda f: (f.page, -f.confidence))
 
 
-def _inside(inner: Box, outer: Box, tolerance: float = 1.0) -> bool:
+def box_is_covered(inner: Box, outer: Box, tolerance: float = 1.0) -> bool:
     return (
         inner.x0 >= outer.x0 - tolerance
         and inner.y0 >= outer.y0 - tolerance
@@ -38,7 +38,8 @@ def drop_covered(suggestions: list[Suggestion]) -> list[Suggestion]:
     for s in suggestions:
         others = [o for o in suggestions if o is not s and o.page == s.page]
         covered = all(
-            any(_inside(box, other_box) for o in others for other_box in o.boxes) for box in s.boxes
+            any(box_is_covered(box, other_box) for o in others for other_box in o.boxes)
+            for box in s.boxes
         )
         if not covered:
             kept.append(s)
