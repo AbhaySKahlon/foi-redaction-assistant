@@ -1,0 +1,25 @@
+# Secrets: never commit these
+.env
+.streamlit/secrets.toml
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+
+# Tooling
+.pytest_cache/
+.ruff_cache/
+.coverage
+
+# Exported files from local runs
+output/
+
+# OS / editors
+.DS_Store
+.vscode/
+.idea/

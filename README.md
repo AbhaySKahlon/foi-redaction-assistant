@@ -1,0 +1,121 @@
+# FOI Redaction Assistant
+
+A sovereign FOI redaction assistant built on [Agentaus](https://agentaus.com.au), Trellis Data's
+Australian-hosted AI model.
+
+It reads documents being released under the *Freedom of Information Act 1982* (Cth), suggests
+redactions with the exemption that applies and a reason, and lets an FOI officer approve or reject
+each one. It then exports a PDF with the text **actually removed** and a draft schedule of
+documents.
+
+> The tool only suggests. A person approves every redaction before anything is released.
+
+## How it works
+
+```
+PDF ─► extract text (local, PyMuPDF) ─┬─► rule detector (TFN, Medicare, ABN, phone, email)
+                                      └─► Agentaus (context: health, legal advice, business info…)
+                                                │
+                     merge + locate on page ◄───┘
+                                │
+                     officer review (Streamlit) ─► redacted PDF + schedule (CSV)
+```
+
+- **Two detectors.** Rules catch fixed-format identifiers and check their check digits. Agentaus
+  handles the judgement calls and suggests an exemption with a reason.
+- **Model output is checked.** Replies must match a schema, and any "finding" whose text isn't
+  actually on the page is dropped.
+- **Real redaction.** Text under each box is deleted (not just covered), and PDF metadata is wiped.
+- **Data stays in Australia.** Agentaus is the only external service called. Streamlit usage
+  statistics are turned off in `.streamlit/config.toml`.
+
+## Quick start
+
+Needs Python 3.11 or newer.
+
+```bash
+git clone <repo-url> && cd foi-redaction-assistant
+python -m venv .venv
+source .venv/bin/activate            # Windows: .venv\Scripts\activate
+pip install -e ".[dev]"
+
+cp .env.example .env                 # then paste your Agentaus key into .env
+python scripts/check_agentaus.py     # confirms the key works
+python scripts/make_samples.py       # (re)builds the synthetic sample PDFs
+streamlit run app/streamlit_app.py
+```
+
+With no key in `.env` the app still runs, using the rule detector only.
+
+## Checks
+
+```bash
+pytest            # tests never call the real API
+ruff check .      # lint
+ruff format .     # format
+```
+
+GitHub Actions runs all three on every push and pull request. For a full step-by-step test of
+the app, including what to expect at each step, see [TESTING.md](TESTING.md).
+
+## Project layout
+
+| Path | What it does |
+| --- | --- |
+| `src/foi_redact/agentaus_client.py` | Agentaus API client: headers, retries, reply parsing |
+| `src/foi_redact/detectors/rules.py` | Australian identifier rules with check-digit validation |
+| `src/foi_redact/detectors/agentaus.py` | Prompt, JSON parsing and validation of model findings |
+| `src/foi_redact/pipeline.py` | Scans a PDF page by page and locates findings |
+| `src/foi_redact/merge.py` | Removes duplicate and overlapping findings |
+| `src/foi_redact/review.py` | Bulk decisions, context snippets, progress, manual and whole-line redactions |
+| `src/foi_redact/redact.py` | Applies approved redactions, wipes metadata |
+| `src/foi_redact/schedule.py` | Builds the schedule of documents |
+| `src/foi_redact/release.py` | Release package: redacted PDF, schedule, internal decision log, leak check |
+| `app/streamlit_app.py` | Review screen (thin layer over the package) |
+| `scripts/` | Sample generator and API key check |
+| `samples/` | Synthetic FOI-style PDFs (all details invented) |
+| `tests/` | Unit tests, plus an end-to-end run with a fake Agentaus |
+
+## The review screen
+
+- **Sidebar:** upload, scan (with or without Agentaus), and progress per page.
+- **Page view:** pending boxes in orange, approved shaded black, rejected in green.
+- **Each suggestion** shows the text in context, its exemption, source and confidence, and a
+  pending / approved / rejected choice.
+- **Bulk actions:** approve or reject everything pending on the page, or approve only
+  rule hits at 90%+ confidence (check-digit-verified identifiers).
+- **Missed something?** Add a redaction by exact text, or pick whole lines.
+- **Release package** (only once every suggestion is decided): the redacted PDF, the schedule
+  of documents, and an INTERNAL decision log. Before offering the PDF, the app re-reads it and
+  blocks the download if any approved text can still be extracted.
+
+## Known issue: PyMuPDF version
+
+PyMuPDF is pinned below 2.0. In 2.2, text after a redaction box is shifted left and partly
+hidden under the box, even though it is still in the file.
+`test_text_after_a_redaction_stays_where_it_was` fails if this comes back, so check it before
+raising the pin.
+
+## Rules for this repo
+
+- **Never commit the API key.** It lives in `.env`, which is git-ignored.
+- **Never add real documents.** Use or extend `scripts/make_samples.py`.
+- **Keep logic out of the UI.** New behaviour goes in `src/foi_redact/` with a test; the Streamlit
+  file only displays and collects decisions.
+- Work on a branch, open a pull request, and let CI pass before merging.
+
+## Team
+
+| Area | Owner |
+| --- | --- |
+| Agentaus integration, detection rules, evaluation | Abhay Singh Kahlon |
+| Review screen, redaction export, schedule | Shafaat Hussain Mohammed |
+
+## Roadmap
+
+- [ ] Tune the Agentaus prompt on the samples (names of private individuals, deliberative text)
+- [ ] Several documents in one request, with one combined schedule
+- [ ] Word documents, and scanned PDFs with locally run OCR
+- [ ] Accuracy evaluation on a labelled synthetic set (items caught and missed)
+- [ ] Same person redacted consistently across a batch of documents
+- [ ] Draw-a-box redaction for images and signatures
