@@ -57,6 +57,23 @@ class Decision(StrEnum):
     REJECTED = "rejected"
 
 
+class Recommendation(StrEnum):
+    REDACT = "redact"
+    REDACT_LESS = "redact_less"
+    RELEASE = "release"
+
+
+class SecondOpinion(BaseModel):
+    """Agentaus's advice on one suggestion. It is advice only; the officer still decides."""
+
+    recommendation: Recommendation
+    summary: str = Field(min_length=1)
+    case_for_redacting: str
+    case_for_releasing: str
+    public_interest: str = ""
+    narrower_text: str | None = None
+
+
 class Box(BaseModel):
     """A rectangle on a PDF page, in PDF points."""
 
@@ -84,3 +101,4 @@ class Suggestion(Finding):
     id: str = Field(default_factory=lambda: uuid.uuid4().hex[:12])
     boxes: list[Box] = Field(default_factory=list)
     decision: Decision = Decision.PENDING
+    second_opinion: SecondOpinion | None = None

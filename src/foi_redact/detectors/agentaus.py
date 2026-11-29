@@ -52,7 +52,7 @@ class _LlmItem(BaseModel):
 
 def parse_findings(reply: str, page: int, page_text: str) -> list[Finding]:
     """Turn the model's reply into validated findings that really occur on the page."""
-    payload = _extract_json(reply)
+    payload = extract_json(reply)
     if payload is None:
         return []
     items = payload.get("findings", []) if isinstance(payload, dict) else payload
@@ -90,7 +90,7 @@ def detect_with_agentaus(client: AgentausClient, page: int, text: str) -> list[F
     return parse_findings(reply, page, text)
 
 
-def _extract_json(reply: str) -> object | None:
+def extract_json(reply: str) -> object | None:
     cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", reply.strip(), flags=re.IGNORECASE)
     try:
         return json.loads(cleaned)

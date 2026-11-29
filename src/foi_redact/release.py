@@ -63,10 +63,16 @@ def decision_log_to_csv(document: str, suggestions: list[Suggestion], exported_a
             "Confidence",
             "Reason",
             "Text",
+            "Second opinion",
             "Exported at (UTC)",
         ]
     )
     for s in sorted(suggestions, key=lambda s: (s.page, s.decision.value)):
+        opinion = (
+            f"{s.second_opinion.recommendation.value}: {s.second_opinion.summary}"
+            if s.second_opinion
+            else ""
+        )
         writer.writerow(
             [
                 document,
@@ -78,6 +84,7 @@ def decision_log_to_csv(document: str, suggestions: list[Suggestion], exported_a
                 f"{s.confidence:.2f}",
                 s.reason,
                 s.text,
+                opinion,
                 exported_at,
             ]
         )
