@@ -23,4 +23,4 @@ output/
 .DS_Store
 .vscode/
 .idea/
-.claude/settings.local.json
+.claude/settings.local.json*
