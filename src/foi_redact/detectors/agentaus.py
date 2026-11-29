@@ -31,6 +31,9 @@ Reply with JSON only, no prose, in exactly this shape:
 Rules:
 - "text" must be copied exactly from the page, character for character, and be as short as
   possible while covering the sensitive part.
+- List EVERY mention of a private individual as its own finding, including short forms
+  such as "Ms Smith", a surname alone, a first name alone, or a possessive like "Smith's".
+  A later "Ms Smith" identifies the person just as much as the full name does.
 - "category" is one of: {", ".join(c.value for c in Category)}.
 - "exemption" is one of: {", ".join(e.value for e in Exemption)}.
 - "reason" is one short sentence an FOI officer can check.
