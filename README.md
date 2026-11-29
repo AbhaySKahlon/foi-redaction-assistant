@@ -23,6 +23,8 @@ PDF ─► extract text (local, PyMuPDF) ─┬─► rule detector (TFN, Medica
 
 - **Two detectors.** Rules catch fixed-format identifiers and check their check digits. Agentaus
   handles the judgement calls and suggests an exemption with a reason.
+- **Names are followed up.** When a person's name is flagged, every later mention of their
+  surname is suggested too, so "Ms Ramanathan" isn't missed after "Ms Priya Ramanathan".
 - **Model output is checked.** Replies must match a schema, and any "finding" whose text isn't
   actually on the page is dropped.
 - **Real redaction.** Text under each box is deleted (not just covered), and PDF metadata is wiped.
@@ -67,6 +69,7 @@ the app, including what to expect at each step, see [TESTING.md](TESTING.md).
 | `src/foi_redact/detectors/agentaus.py` | Prompt, JSON parsing and validation of model findings |
 | `src/foi_redact/pipeline.py` | Scans a PDF page by page and locates findings |
 | `src/foi_redact/merge.py` | Removes duplicate and overlapping findings |
+| `src/foi_redact/names.py` | Safety net: finds later mentions of a flagged name (e.g. "Ms Ramanathan") |
 | `src/foi_redact/review.py` | Bulk decisions, context snippets, progress, manual and whole-line redactions |
 | `src/foi_redact/redact.py` | Applies approved redactions, wipes metadata |
 | `src/foi_redact/schedule.py` | Builds the schedule of documents |

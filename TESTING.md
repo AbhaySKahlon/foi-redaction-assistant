@@ -34,7 +34,7 @@ ruff check .           # code problems
 ruff format --check .  # formatting
 ```
 
-**Expected:** `29 passed`, `All checks passed!`, and `files already formatted`.
+**Expected:** `34 passed`, `All checks passed!`, and `files already formatted`.
 
 The tests never call the real Agentaus API (they use a fake one), so they work without a key
 and in GitHub Actions.
@@ -58,6 +58,7 @@ What the test files cover:
 | `test_agentaus.py` | The API request format, retries, and parsing of model replies |
 | `test_pipeline_and_redact.py` | Scanning, real text removal, word positions after redaction, metadata wiping |
 | `test_review_and_release.py` | Bulk decisions, manual redactions, leak check, unreadable pages |
+| `test_names.py` | Finding later mentions of a flagged name ("Ms Ramanathan") |
 | `test_end_to_end.py` | The whole flow on the sample briefing note with a fake Agentaus |
 
 ---
@@ -110,7 +111,7 @@ Turn **on** "Use Agentaus" and press **Scan** again.
 | # | Do | Expected |
 | --- | --- | --- |
 | 4 | Scan | More suggestions than in 4a, marked `agentaus` |
-| 5 | Check page 1 | Should flag the complainant's name and "stress leave" (health, s47F). Should **not** flag Daniel Okafor (an official doing his job) |
+| 5 | Check page 1 | Should flag the complainant's name and "stress leave" (health, s47F). Should **not** flag Daniel Okafor (an official doing his job). The later "Ms **Ramanathan** lodged a complaint" must be flagged too, by Agentaus or as `name_follow_up` |
 | 6 | Check page 2 | Should flag the legal advice (s42), the supplier's unit price (s47G) and the "draft view" sentence (s47C) |
 
 Agentaus results can vary between runs. Record what it found and missed for each sample: that's
