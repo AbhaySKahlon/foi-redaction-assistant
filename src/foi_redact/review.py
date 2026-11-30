@@ -87,6 +87,60 @@ def pending_by_page(suggestions: list[Suggestion], page_count: int) -> list[int]
     return counts
 
 
+def number_suggestions(items: list[Suggestion]) -> list[tuple[int, Suggestion]]:
+    """Number one page's suggestions in reading order, for the review screen."""
+
+    def key(s: Suggestion) -> tuple[int, int, float]:
+        if not s.boxes:
+            return (1, 0, 0.0)  # no box: last, in the original order
+        first = s.boxes[0]
+        return (0, round(first.y0 / 2) * 2, first.x0)
+
+    return list(enumerate(sorted(items, key=key), start=1))
+
+
+def _overlaps(a: Box, b: Box) -> bool:
+    """True when two rectangles share any area."""
+    return not (a.x1 <= b.x0 or b.x1 <= a.x0 or a.y1 <= b.y0 or b.y1 <= a.y0)
+
+
+def place_label(box: Box, size: tuple[float, float], obstacles: list[Box]) -> Box:
+    """Where to draw a number label so it covers no word, box or earlier label.
+
+    Tries, in order: just above the box (left-aligned, then right-aligned), just below
+    (left-aligned, then right-aligned), just left of it, then the page's left margin
+    stepping right in 12-point steps. Falls back to the box's top-left corner.
+    """
+    label_w, label_h = size
+    gap = 2.0
+    cy = (box.y0 + box.y1) / 2
+    candidates = [
+        Box(x0=box.x0, y0=box.y0 - label_h - gap, x1=box.x0 + label_w, y1=box.y0 - gap),
+        Box(x0=box.x1 - label_w, y0=box.y0 - label_h - gap, x1=box.x1, y1=box.y0 - gap),
+        Box(x0=box.x0, y0=box.y1 + gap, x1=box.x0 + label_w, y1=box.y1 + gap + label_h),
+        Box(x0=box.x1 - label_w, y0=box.y1 + gap, x1=box.x1, y1=box.y1 + gap + label_h),
+    ]
+    if box.x0 >= label_w + gap:  # room to the left of the box
+        candidates.append(
+            Box(
+                x0=box.x0 - label_w - gap,
+                y0=cy - label_h / 2,
+                x1=box.x0 - gap,
+                y1=cy + label_h / 2,
+            )
+        )
+    for candidate in candidates:
+        if not any(_overlaps(candidate, o) for o in obstacles):
+            return candidate
+    x = 4.0  # page's left margin, stepping right until the label fits
+    for _ in range(100):
+        candidate = Box(x0=x, y0=cy - label_h / 2, x1=x + label_w, y1=cy + label_h / 2)
+        if not any(_overlaps(candidate, o) for o in obstacles):
+            return candidate
+        x += 12.0
+    return Box(x0=box.x0, y0=box.y0, x1=box.x0 + label_w, y1=box.y0 + label_h)
+
+
 def manual_suggestion(
     page: int, text: str, boxes: list[Box], exemption: Exemption, reason: str
 ) -> Suggestion:

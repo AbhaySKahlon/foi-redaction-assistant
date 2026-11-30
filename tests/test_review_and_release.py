@@ -2,14 +2,17 @@ import pymupdf
 import pytest
 from conftest import make_pdf
 
-from foi_redact.models import Decision, Exemption, Source
+from foi_redact.models import Box, Category, Decision, Exemption, Source, Suggestion
 from foi_redact.pipeline import scan_pdf
 from foi_redact.release import build_release_package, find_leaks
 from foi_redact.review import (
+    _overlaps,
     context,
     manual_suggestion,
+    number_suggestions,
     page_lines,
     pending_by_page,
+    place_label,
     set_decisions,
 )
 
@@ -33,6 +36,58 @@ def test_bulk_decisions_respect_filters(sample_pdf):
 
     set_decisions(suggestions, Decision.REJECTED)  # only touches pending ones
     assert next(s for s in suggestions if s.text == "123 456 782").decision == Decision.APPROVED
+
+
+def _suggestion(text: str, *boxes: Box) -> Suggestion:
+    return Suggestion(
+        page=0,
+        text=text,
+        category=Category.OTHER,
+        exemption=Exemption.S47F,
+        reason="test",
+        confidence=0.9,
+        source=Source.MANUAL,
+        boxes=list(boxes),
+    )
+
+
+def test_number_suggestions_orders_by_reading_position():
+    top = _suggestion("top", Box(x0=200, y0=50, x1=260, y1=60))
+    left = _suggestion("left", Box(x0=10, y0=100, x1=70, y1=110))
+    right = _suggestion("right", Box(x0=150, y0=100, x1=210, y1=110))
+    numbered = number_suggestions([right, top, left])
+    assert [s.text for _, s in numbered] == ["top", "left", "right"]
+    assert [n for n, _ in numbered] == [1, 2, 3]
+
+
+def test_number_suggestions_puts_boxless_last():
+    with_box = _suggestion("with box", Box(x0=10, y0=100, x1=70, y1=110))
+    boxless = _suggestion("no box")
+    numbered = number_suggestions([boxless, with_box])
+    assert [s.text for _, s in numbered] == ["with box", "no box"]
+    assert [n for n, _ in numbered] == [1, 2]
+
+
+def test_place_label_above_when_free():
+    box = Box(x0=100, y0=100, x1=200, y1=110)
+    label = place_label(box, (20, 8), [])
+    assert label.x0 == box.x0  # aligned to the box's left edge
+    assert label.y1 <= box.y0  # just above the box
+
+
+def test_place_label_below_when_text_is_above():
+    box = Box(x0=100, y0=100, x1=200, y1=110)
+    above = Box(x0=90, y0=80, x1=210, y1=95)  # a word directly above the box
+    label = place_label(box, (20, 8), [above])
+    assert label.y0 >= box.y1  # below the box
+    assert not _overlaps(label, above)
+
+
+def test_place_label_never_overlaps_an_obstacle():
+    box = Box(x0=100, y0=100, x1=200, y1=110)
+    obstacle = Box(x0=0, y0=0, x1=300, y1=95)  # blocks the whole area above the box
+    label = place_label(box, (20, 8), [obstacle])
+    assert not _overlaps(label, obstacle)
 
 
 def test_page_lines_and_whole_line_redaction():

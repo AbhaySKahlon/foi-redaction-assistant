@@ -16,6 +16,7 @@ from foi_redact.config import agentaus_configured
 from foi_redact.extract import locate, open_pdf
 from foi_redact.models import (
     EXEMPTION_LABELS,
+    Box,
     Decision,
     Exemption,
     Recommendation,
@@ -24,7 +25,15 @@ from foi_redact.models import (
 )
 from foi_redact.pipeline import scan_pdf
 from foi_redact.release import build_release_package
-from foi_redact.review import context, manual_suggestion, page_lines, pending_by_page, set_decisions
+from foi_redact.review import (
+    context,
+    manual_suggestion,
+    number_suggestions,
+    page_lines,
+    pending_by_page,
+    place_label,
+    set_decisions,
+)
 from foi_redact.second_opinion import SecondOpinionError, apply_narrower, get_second_opinion
 
 PREVIEW_COLOURS = {  # RGB 0-1
@@ -64,16 +73,40 @@ def page_text(pdf: bytes, index: int) -> str:
         return doc[index].get_text("text")
 
 
-def render_page(pdf: bytes, index: int, items: list[Suggestion], focus: str | None) -> bytes:
+def render_page(
+    pdf: bytes, index: int, numbered: list[tuple[int, Suggestion]], focus: str | None
+) -> bytes:
     with open_pdf(pdf) as doc:
         page = doc[index]
-        for s in items:
+        for _, s in numbered:
             for b in s.boxes:
                 rect = pymupdf.Rect(b.x0, b.y0, b.x1, b.y1)
                 if s.decision == Decision.APPROVED:
                     page.draw_rect(rect, color=None, fill=(0, 0, 0), fill_opacity=0.35)
                 width = 3 if s.id == focus else 1.5
                 page.draw_rect(rect, color=PREVIEW_COLOURS[s.decision], width=width)
+
+        # Number labels: collision-aware, so each sits next to its own box without
+        # covering any text. Preview only; the exported PDF is untouched.
+        words = page.get_text("words")
+        obstacles = [Box(x0=w[0], y0=w[1], x1=w[2], y1=w[3]) for w in words]
+        obstacles.extend(b for _, s in numbered for b in s.boxes)
+        label_h = 8
+        entries = [(n, s, b) for n, s in numbered for b in s.boxes]
+        entries.sort(key=lambda t: ((t[2].y0 + t[2].y1) / 2, t[2].x0))  # reading order
+        for n, s, b in entries:
+            label_w = 8 + 4 * len(str(n))
+            label_box = place_label(b, (label_w, label_h), obstacles)
+            obstacles.append(label_box)  # later labels avoid this one
+            label_rect = pymupdf.Rect(label_box.x0, label_box.y0, label_box.x1, label_box.y1)
+            page.draw_rect(label_rect, color=None, fill=PREVIEW_COLOURS[s.decision])
+            page.insert_text(
+                pymupdf.Point(label_rect.x0 + 2, label_rect.y1 - 1.5),
+                str(n),
+                fontsize=7,
+                color=(1, 1, 1),
+                fontname="helv",
+            )
         return page.get_pixmap(dpi=110).tobytes("png")
 
 
@@ -151,6 +184,7 @@ with st.sidebar:
 # ---------- page view ----------
 page_index = st.number_input("Page", min_value=1, max_value=state.page_count, value=1, step=1) - 1
 on_page = [s for s in suggestions if s.page == page_index]
+numbered = number_suggestions(on_page)  # before the Show filter: numbers must not change
 text = page_text(state.pdf, page_index)
 
 left, right = st.columns([3, 2], gap="large")
@@ -160,7 +194,7 @@ with right:
     show = st.radio(
         "Show", ["All", "Pending", "Approved", "Rejected"], horizontal=True, key="filter"
     )
-    visible = [s for s in on_page if show == "All" or s.decision.value == show.lower()]
+    visible = [(n, s) for n, s in numbered if show == "All" or s.decision.value == show.lower()]
 
     c1, c2, c3 = st.columns(3)
     if c1.button("Approve all pending", width="stretch", disabled=not pending[page_index]):
@@ -188,9 +222,9 @@ with right:
         invalidate_export()
         st.rerun()
 
-    for s in visible:
+    for n, s in visible:
         with st.container(border=True):
-            st.markdown(context(text, s.text))
+            st.markdown(f"**#{n}** {context(text, s.text)}")
             st.caption(
                 f"{s.exemption.value} · {EXEMPTION_LABELS[s.exemption]} · {s.category.value} · "
                 f"{s.source.value} · {s.confidence:.0%}"
@@ -287,7 +321,7 @@ with right:
                 st.rerun()
 
 with left:
-    st.image(render_page(state.pdf, page_index, on_page, focus), width="stretch")
+    st.image(render_page(state.pdf, page_index, numbered, focus), width="stretch")
     st.caption("Orange: pending · Shaded black: approved · Green: rejected")
 
 
