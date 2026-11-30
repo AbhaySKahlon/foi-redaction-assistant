@@ -11,13 +11,21 @@ from __future__ import annotations
 import pymupdf
 import streamlit as st
 
-from foi_redact.agentaus_client import AgentausClient
+from foi_redact.agentaus_client import AgentausClient, AgentausError
 from foi_redact.config import agentaus_configured
 from foi_redact.extract import locate, open_pdf
-from foi_redact.models import EXEMPTION_LABELS, Decision, Exemption, Source, Suggestion
+from foi_redact.models import (
+    EXEMPTION_LABELS,
+    Decision,
+    Exemption,
+    Recommendation,
+    Source,
+    Suggestion,
+)
 from foi_redact.pipeline import scan_pdf
 from foi_redact.release import build_release_package
 from foi_redact.review import context, manual_suggestion, page_lines, pending_by_page, set_decisions
+from foi_redact.second_opinion import SecondOpinionError, apply_narrower, get_second_opinion
 
 PREVIEW_COLOURS = {  # RGB 0-1
     Decision.PENDING: (1.0, 0.55, 0.0),
@@ -25,6 +33,11 @@ PREVIEW_COLOURS = {  # RGB 0-1
     Decision.REJECTED: (0.2, 0.6, 0.2),
 }
 DECISIONS = list(Decision)
+OPINION_LABELS = {
+    Recommendation.REDACT: "Redact as proposed",
+    Recommendation.REDACT_LESS: "Redact less",
+    Recommendation.RELEASE: "Release",
+}
 
 st.set_page_config(page_title="FOI Redaction Assistant", layout="wide")
 state = st.session_state
@@ -191,6 +204,45 @@ with right:
                 horizontal=True,
                 label_visibility="collapsed",
             )
+            if s.second_opinion is None:
+                if st.button(
+                    "Second opinion",
+                    key=f"second-opinion-{s.id}",
+                    disabled=not can_use_agentaus,
+                    help="Agentaus argues both sides of this redaction. Advice only: you decide.",
+                ):
+                    with st.spinner("Asking Agentaus…"):
+                        try:
+                            with AgentausClient() as client:
+                                s.second_opinion = get_second_opinion(
+                                    client, s, page_text(state.pdf, s.page)
+                                )
+                        except (AgentausError, SecondOpinionError) as exc:
+                            st.error(f"Second opinion unavailable: {exc}")
+                        else:
+                            st.rerun()
+            else:
+                opinion = s.second_opinion
+                with st.expander(
+                    f"Second opinion (Agentaus): {OPINION_LABELS[opinion.recommendation]}",
+                    expanded=True,
+                ):
+                    st.markdown(opinion.summary)
+                    st.markdown(f"**Case for redacting:** {opinion.case_for_redacting}")
+                    st.markdown(f"**Case for releasing:** {opinion.case_for_releasing}")
+                    if opinion.public_interest:
+                        st.markdown(
+                            f"**Public interest test (s11A(5)):** {opinion.public_interest}"
+                        )
+                    if opinion.narrower_text:
+                        if st.button(f'Narrow to "{opinion.narrower_text}"', key=f"narrow-{s.id}"):
+                            with open_pdf(state.pdf) as doc:
+                                narrowed = apply_narrower(s, doc[s.page])
+                            if narrowed:
+                                invalidate_export()
+                                st.rerun()
+                            else:
+                                st.error("Could not apply the narrower text on this page.")
 
     # ---- manual redactions ----
     with st.expander("Add a redaction the scan missed"):
