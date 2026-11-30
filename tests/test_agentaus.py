@@ -60,6 +60,45 @@ def test_drops_hallucinated_text_and_bad_items():
     assert parse_findings(reply, page=0, page_text=PAGE) == []
 
 
+def test_drops_pronouns_and_ordinary_words():
+    page = "She advised the minister. Jane Citizen was on stress leave."
+    reply = json.dumps(
+        {
+            "findings": [
+                {
+                    "text": "She",
+                    "category": "personal_identifier",
+                    "exemption": "s47F",
+                    "reason": "x",
+                    "confidence": 0.9,
+                },
+                {
+                    "text": "she",
+                    "category": "personal_identifier",
+                    "exemption": "s47F",
+                    "reason": "x",
+                    "confidence": 0.9,
+                },
+                {
+                    "text": "advised",
+                    "category": "personal_identifier",
+                    "exemption": "s47F",
+                    "reason": "x",
+                    "confidence": 0.9,
+                },
+                {
+                    "text": "Jane Citizen",
+                    "category": "personal_identifier",
+                    "exemption": "s47F",
+                    "reason": "x",
+                    "confidence": 0.9,
+                },
+            ]
+        }
+    )
+    assert [f.text for f in parse_findings(reply, page=0, page_text=page)] == ["Jane Citizen"]
+
+
 def test_unparseable_reply_gives_no_findings():
     assert parse_findings("Sorry, I can't help with that.", page=0, page_text=PAGE) == []
 

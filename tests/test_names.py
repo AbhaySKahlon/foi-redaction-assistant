@@ -12,6 +12,7 @@ def test_surname_of():
     assert surname_of("0412 345 678") is None
     assert surname_of("stress leave") is None  # not capitalised: not a name
     assert surname_of("Ms Li") is None  # too short to search safely
+    assert surname_of("She") is None  # a pronoun, never a name to search for
 
 
 def _flag(doc: pymupdf.Document, text: str) -> Suggestion:

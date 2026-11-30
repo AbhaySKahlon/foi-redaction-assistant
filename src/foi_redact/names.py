@@ -12,6 +12,7 @@ import re
 
 import pymupdf
 
+from .detectors.agentaus import NON_NAME_WORDS
 from .merge import box_is_covered
 from .models import Box, Category, Source, Suggestion
 
@@ -27,6 +28,8 @@ def surname_of(text: str) -> str | None:
     if not words or not all(NAME_WORD.match(w) for w in words):
         return None
     surname = POSSESSIVE.sub("", words[-1])
+    if surname.lower() in NON_NAME_WORDS:
+        return None  # "She" is a pronoun, not a name to search for
     return surname if len(surname) >= 3 else None
 
 

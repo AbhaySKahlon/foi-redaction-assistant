@@ -34,12 +34,35 @@ Rules:
 - List EVERY mention of a private individual as its own finding, including short forms
   such as "Ms Smith", a surname alone, a first name alone, or a possessive like "Smith's".
   A later "Ms Smith" identifies the person just as much as the full name does.
+- Never flag pronouns (he, she, they, him, her, his, hers, them, their) or ordinary words
+  on their own; flag names and identifying details only.
 - "category" is one of: {", ".join(c.value for c in Category)}.
 - "exemption" is one of: {", ".join(e.value for e in Exemption)}.
 - "reason" is one short sentence an FOI officer can check.
 - "confidence" is between 0 and 1.
 - If nothing needs redacting, reply {{"findings": []}}.
 """
+
+# Words that are never redactions on their own: pronouns and ordinary words the model
+# sometimes over-flags. Shared with names.py so the name follow-up never searches for
+# them either.
+NON_NAME_WORDS = {
+    "he",
+    "she",
+    "they",
+    "him",
+    "her",
+    "his",
+    "hers",
+    "them",
+    "their",
+    "advised",
+    "said",
+    "applicant",
+    "complainant",
+    "officer",
+    "minister",
+}
 
 
 class _LlmItem(BaseModel):
@@ -69,6 +92,8 @@ def parse_findings(reply: str, page: int, page_text: str) -> list[Finding]:
         text = item.text.strip()
         if not text or _normalise(text) not in normalised_page:
             continue  # not on the page: never redact something we can't point to
+        if _bare(text) in NON_NAME_WORDS:
+            continue  # pronouns and ordinary words are not redactions on their own
         findings.append(
             Finding(
                 page=page,
@@ -107,3 +132,8 @@ def extract_json(reply: str) -> object | None:
 
 def _normalise(s: str) -> str:
     return " ".join(s.split()).lower()
+
+
+def _bare(s: str) -> str:
+    """Lowercase and strip punctuation, for the NON_NAME_WORDS safety net."""
+    return re.sub(r"[^a-z0-9]+", "", s.lower())
