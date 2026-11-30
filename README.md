@@ -120,6 +120,7 @@ the app, including what to expect at each step, see [TESTING.md](TESTING.md).
 - **Pages the tool couldn't read** (such as scans) are marked "MANUAL REVIEW REQUIRED" in the
   schedule, and the PDF download stays blocked until the officer confirms they checked them by
   hand.
+- Each suggestion is numbered on the page preview and on its card, so you can match them at a glance.  
 
 ## Known issue: PyMuPDF version
 
@@ -138,10 +139,8 @@ raising the pin.
 
 ## Team
 
-| Area | Owner |
-| --- | --- |
-| Agentaus integration, detection rules, evaluation | Abhay Singh Kahlon |
-| Review screen, redaction export, schedule | Shafaat Hussain Mohammed |
+- **Abhay Singh Kahlon**: core pipeline (detection, merge, redaction, release checks), review UI, second opinion, CI, docs.
+- **Shafaat Hussain Mohammed**: decision letter drafting (`decision_letter.py`) and its tests.
 
 ## How this was built
 
