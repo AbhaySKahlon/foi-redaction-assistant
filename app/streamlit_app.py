@@ -8,6 +8,8 @@ st.session_state, and Agentaus is only called when the officer presses "Scan".
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pymupdf
 import streamlit as st
 
@@ -44,6 +46,12 @@ state = st.session_state
 
 
 # ---------- helpers ----------
+def load_sample_pdf(filename: str) -> tuple[str, bytes]:
+    """Load a sample PDF from samples/ as (name, bytes), mimicking an upload."""
+    path = Path(__file__).resolve().parent.parent / "samples" / filename
+    return path.name, path.read_bytes()
+
+
 def widget_key(s: Suggestion) -> str:
     return f"decision-{s.id}"
 
@@ -81,6 +89,8 @@ def render_page(pdf: bytes, index: int, items: list[Suggestion], focus: str | No
 with st.sidebar:
     st.header("Document")
     upload = st.file_uploader("PDF to review", type=["pdf"])
+    if st.button("Try the sample briefing note", width="stretch"):
+        state.load_sample = True
     can_use_agentaus = agentaus_configured()
     use_agentaus = st.toggle(
         "Use Agentaus for contextual detection",
@@ -90,14 +100,27 @@ with st.sidebar:
         if can_use_agentaus
         else "Add AGENTAUS_API_KEY to .env to enable.",
     )
-    scan_clicked = st.button("Scan", type="primary", disabled=upload is None, width="stretch")
 
-if upload is not None and state.get("file_name") != upload.name:
-    state.clear()  # new file: forget the previous document entirely
-    state.file_name = upload.name
+    # Load the sample, or reset for a newly uploaded file, before Scan renders so
+    # the button's enabled state matches the current document.
+    if state.pop("load_sample", False):
+        state.clear()  # same reset as a new upload: forget the previous document
+        name, data = load_sample_pdf("briefing_note.pdf")
+        state.sample_pdf = (name, data)
+        state.file_name = name
+    elif upload is not None and state.get("file_name") != upload.name:
+        state.clear()  # new file: forget the previous document entirely
+        state.file_name = upload.name
 
-if scan_clicked and upload is not None:
-    data = upload.getvalue()
+    scan_clicked = st.button(
+        "Scan",
+        type="primary",
+        disabled=upload is None and state.get("sample_pdf") is None,
+        width="stretch",
+    )
+
+if scan_clicked and (upload is not None or state.get("sample_pdf") is not None):
+    data = upload.getvalue() if upload is not None else state.sample_pdf[1]
     with st.spinner("Scanning each page…"):
         if use_agentaus:
             with AgentausClient() as client:
@@ -115,7 +138,8 @@ if scan_clicked and upload is not None:
     invalidate_export()
 
 st.title("FOI Redaction Assistant")
-st.caption("Suggestions only. An FOI officer decides every redaction before release.")
+st.caption("Suggests FOI redactions. An officer decides every one.")
+st.badge("Powered by Agentaus · data stays in Australia")
 
 if "suggestions" not in state:
     st.info("Upload a PDF in the sidebar and press **Scan**. Try the files in `samples/`.")
