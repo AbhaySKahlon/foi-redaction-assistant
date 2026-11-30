@@ -34,7 +34,7 @@ ruff check .           # code problems
 ruff format --check .  # formatting
 ```
 
-**Expected:** `34 passed`, `All checks passed!`, and `files already formatted`.
+**Expected:** `44 passed`, `All checks passed!`, and `files already formatted`.
 
 The tests never call the real Agentaus API (they use a fake one), so they work without a key
 and in GitHub Actions.
@@ -59,6 +59,7 @@ What the test files cover:
 | `test_pipeline_and_redact.py` | Scanning, real text removal, word positions after redaction, metadata wiping |
 | `test_review_and_release.py` | Bulk decisions, manual redactions, leak check, unreadable pages |
 | `test_names.py` | Finding later mentions of a flagged name ("Ms Ramanathan") |
+| `test_second_opinion.py` | Second opinions: request contents, parsing, narrowing a redaction |
 | `test_end_to_end.py` | The whole flow on the sample briefing note with a fake Agentaus |
 
 ---
@@ -112,60 +113,71 @@ Turn **on** "Use Agentaus" and press **Scan** again.
 | --- | --- | --- |
 | 4 | Scan | More suggestions than in 4a, marked `agentaus` |
 | 5 | Check page 1 | Should flag the complainant's name and "stress leave" (health, s47F). Should **not** flag Daniel Okafor (an official doing his job). The later "Ms **Ramanathan** lodged a complaint" must be flagged too, by Agentaus or as `name_follow_up` |
-| 6 | Check page 2 | Should flag the legal advice (s42), the supplier's unit price (s47G) and the "draft view" sentence (s47C) |
+| 6 | Check page 1 again | Pronouns such as "She" and ordinary words such as "advised" are **not** flagged; "Ms Ramanathan" in "Ms Ramanathan lodged a complaint" still is |
+| 7 | Check page 2 | Should flag the legal advice (s42), the supplier's unit price (s47G) and the "draft view" sentence (s47C) |
 
 Agentaus results can vary between runs. Record what it found and missed for each sample: that's
 the evidence you'll use to tune the prompt and to present accuracy.
 
-### 4c. Reviewing
+### 4c. Second opinions
 
 | # | Do | Expected |
 | --- | --- | --- |
-| 7 | Page 1: **Approve rule hits ≥ 90%** | TFN, Medicare, email and mobile change to approved (shaded black) |
-| 8 | Set the office line `(02) 6123 4567` to **rejected** | Its box turns green; the sidebar count drops by one straight away |
-| 9 | Use the **Show** filter: Pending / Approved / Rejected | The list changes to match |
-| 10 | **Approve all pending** | Sidebar shows "Page 1: done" |
-| 11 | Open **Add a redaction the scan missed**, choose **Whole lines**, pick the "To brief the Minister…" line, **Add line redactions** | New approved suggestion marked `manual`, exemption s47F |
-| 12 | Try **Exact text** with `Northgate` | Added and approved |
-| 13 | Try **Exact text** with `not in this document` | Error: "Not found on this page…" |
-| 14 | Page 2: reject the unit price, approve the rest | Sidebar shows both pages done |
+| 8 | On the "stress leave" suggestion, click **Second opinion** | Spinner "Asking Agentaus…", then an expander with a recommendation, "Case for redacting", "Case for releasing" and a public interest test (s47F is conditional). The opinion refers to the other redactions on the page, and must **not** claim that already-flagged details (her name, phone number) are left unredacted |
+| 9 | On the legal advice (s42), click **Second opinion** | A recommendation and both cases, but **no** public interest test (s42 is not conditional) |
+| 10 | If the opinion offers **Narrow to "…"**, click it | The box shrinks to the narrower text and the reason ends with "narrowed from '…' after second opinion" |
+| 11 | Change a decision, switch pages, come back | The opinion is still there; no "Asking Agentaus…" spinner for that suggestion again |
 
-### 4d. Exporting
+### 4d. Reviewing
 
 | # | Do | Expected |
 | --- | --- | --- |
-| 15 | Before every item is decided | "N suggestion(s) still need a decision before export." No export button |
-| 16 | Once all are decided: **Prepare release package** | Green "Checked: none of the approved text can be extracted…" and 3 download buttons |
-| 17 | Change any decision | The release package disappears (it was out of date); prepare it again |
-| 18 | Download all three files | `…_redacted.pdf`, `…_schedule.csv`, `…_decision_log_INTERNAL.csv` |
+| 12 | Page 1: **Approve rule hits ≥ 90%** | TFN, Medicare, email and mobile change to approved (shaded black) |
+| 13 | Set the office line `(02) 6123 4567` to **rejected** | Its box turns green; the sidebar count drops by one straight away |
+| 14 | Use the **Show** filter: Pending / Approved / Rejected | The list changes to match |
+| 15 | **Approve all pending** | Sidebar shows "Page 1: done" |
+| 16 | Open **Add a redaction the scan missed**, choose **Whole lines**, pick the "To brief the Minister…" line, **Add line redactions** | New approved suggestion marked `manual`, exemption s47F |
+| 17 | Try **Exact text** with `Northgate` | Added and approved |
+| 18 | Try **Exact text** with `not in this document` | Error: "Not found on this page…" |
+| 19 | Page 2: reject the unit price, approve the rest | Sidebar shows both pages done |
 
-### 4e. Inspect the redacted PDF yourself
+### 4e. Exporting
+
+| # | Do | Expected |
+| --- | --- | --- |
+| 20 | Before every item is decided | "N suggestion(s) still need a decision before export." No export button |
+| 21 | Once all are decided: **Prepare release package** | Green "Checked: none of the approved text can be extracted…" and 3 download buttons |
+| 22 | Change any decision | The release package disappears (it was out of date); prepare it again |
+| 23 | Download all three files | `…_redacted.pdf`, `…_schedule.csv`, `…_decision_log_INTERNAL.csv` |
+
+### 4f. Inspect the redacted PDF yourself
 
 Open `briefing_note_redacted.pdf` in a normal PDF reader:
 
 | # | Check | Expected |
 | --- | --- | --- |
-| 19 | **Ctrl+F** for `0412`, `Ramanathan`, `stress` | Not found |
-| 20 | Select all text (**Ctrl+A**), copy, paste into Notepad | No redacted text appears |
-| 21 | Words right next to black boxes ("lodged", "were", "or at") | Fully visible, not cut off |
-| 22 | Rejected items (office line, unit price) | Still visible |
-| 23 | File → Properties | Author and title are empty |
-| 24 | Each black box | Shows its exemption, e.g. `s47F` |
+| 24 | **Ctrl+F** for `0412`, `Ramanathan`, `stress` | Not found |
+| 25 | Select all text (**Ctrl+A**), copy, paste into Notepad | No redacted text appears |
+| 26 | Words right next to black boxes ("lodged", "were", "or at") | Fully visible, not cut off |
+| 27 | Rejected items (office line, unit price) | Still visible |
+| 28 | File → Properties | Author and title are empty |
+| 29 | Each black box | Shows its exemption, e.g. `s47F` |
 
 Open the schedule CSV: one row per page, "Release in part" with the exemptions used. The decision
 log lists every suggestion, including rejected ones, **with the redacted text**. That's why
 it's marked INTERNAL and must never be released.
 
-### 4f. Edge cases
+### 4g. Edge cases
 
 | # | Do | Expected |
 | --- | --- | --- |
-| 25 | Upload `samples/scanned_letter.pdf` and scan | Warning: "Page 1 has no text layer (scanned?)". 0 suggestions |
-| 26 | Prepare its release package | Red error: the page couldn't be checked. **PDF download is disabled** until you tick "I have reviewed these pages manually…". Schedule says `MANUAL REVIEW REQUIRED` |
-| 27 | Upload `samples/email_chain.pdf` (rules only) | 1 suggestion: `0498 765 432` |
-| 28 | Reject everything and export | Schedule says "Release in full" |
-| 29 | Put a wrong key in `.env`, restart the app, scan with Agentaus | A warning per page: "Agentaus failed on page N: … HTTP 401". Rule results still appear; those pages are marked for manual review at export |
-| 30 | Upload a different PDF | The previous document's suggestions are cleared |
+| 30 | Upload `samples/scanned_letter.pdf` and scan | Warning: "Page 1 has no text layer (scanned?)". 0 suggestions |
+| 31 | Prepare its release package | Red error: the page couldn't be checked. **PDF download is disabled** until you tick "I have reviewed these pages manually…". Schedule says `MANUAL REVIEW REQUIRED` |
+| 32 | Upload `samples/email_chain.pdf` (rules only) | 1 suggestion: `0498 765 432` |
+| 33 | Reject everything and export | Schedule says "Release in full" |
+| 34 | Put a wrong key in `.env`, restart the app, scan with Agentaus | A warning per page: "Agentaus failed on page N: … HTTP 401". Rule results still appear; those pages are marked for manual review at export |
+| 35 | Upload a different PDF | The previous document's suggestions are cleared |
+| 36 | Run with no key in `.env` (or Agentaus off) | The **Second opinion** button is greyed out, with help "Agentaus argues both sides of this redaction. Advice only: you decide." |
 
 ---
 
