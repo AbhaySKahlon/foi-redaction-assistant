@@ -1,5 +1,7 @@
 # FOI Redaction Assistant
 
+![CI](https://github.com/AbhaySKahlon/foi-redaction-assistant/actions/workflows/ci.yml/badge.svg)
+
 A sovereign FOI redaction assistant built on [Agentaus](https://agentaus.com.au), Trellis Data's
 Australian-hosted AI model.
 
@@ -13,12 +15,18 @@ documents.
 ## How it works
 
 ```
-PDF ─► extract text (local, PyMuPDF) ─┬─► rule detector (TFN, Medicare, ABN, phone, email)
-                                      └─► Agentaus (context: health, legal advice, business info…)
-                                                │
-                     merge + locate on page ◄───┘
-                                │
-                     officer review (Streamlit) ─► redacted PDF + schedule (CSV)
+PDF ─► extract text (local) ─┬─► rule detector (TFN, Medicare, ABN, phone, email)
+                             └─► Agentaus detector (names, health, legal advice…)
+                                        │
+          merge + locate ◄──────────────┘
+                │
+          name follow-up (later surname mentions)
+                │
+          officer review ◄──► Agentaus second opinion (on request)
+                │  every item decided?
+          release package: redact, wipe metadata, schedule, decision log
+                │  leak check passes? unchecked pages reviewed?
+          download
 ```
 
 - **Two detectors.** Rules catch fixed-format identifiers and check their check digits. Agentaus
@@ -43,25 +51,28 @@ PDF ─► extract text (local, PyMuPDF) ─┬─► rule detector (TFN, Medica
 Needs Python 3.11 or newer.
 
 ```bash
-git clone <repo-url> && cd foi-redaction-assistant
-python -m venv .venv
-source .venv/bin/activate            # Windows: .venv\Scripts\activate
+git clone https://github.com/AbhaySKahlon/foi-redaction-assistant.git
+cd foi-redaction-assistant
+python -m venv .venv                 # macOS/Linux: python3 -m venv .venv
+.venv\Scripts\activate               # macOS/Linux: source .venv/bin/activate
 pip install -e ".[dev]"
 
-cp .env.example .env                 # then paste your Agentaus key into .env
+copy .env.example .env               # macOS/Linux: cp .env.example .env
+# then paste your Agentaus key after AGENTAUS_API_KEY= in .env
 python scripts/check_agentaus.py     # confirms the key works
-python scripts/make_samples.py       # (re)builds the synthetic sample PDFs
 streamlit run app/streamlit_app.py
 ```
 
-With no key in `.env` the app still runs, using the rule detector only.
+On Windows, if `activate` is blocked, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once.
+With no key in `.env`, the app still runs using the rule detector only.
+The sample PDFs are already in `samples/`; `python scripts/make_samples.py` rebuilds them.
 
 ## Checks
 
 ```bash
 pytest            # tests never call the real API
 ruff check .      # lint
-ruff format .     # format
+ruff format --check .   # formatting
 ```
 
 GitHub Actions runs all three on every push and pull request. For a full step-by-step test of
@@ -93,12 +104,17 @@ the app, including what to expect at each step, see [TESTING.md](TESTING.md).
 - **Page view:** pending boxes in orange, approved shaded black, rejected in green.
 - **Each suggestion** shows the text in context, its exemption, source and confidence, and a
   pending / approved / rejected choice.
+- **Second opinion:** a button on each suggestion asks Agentaus to argue both sides; one click
+  applies a narrower redaction if it suggests one.
 - **Bulk actions:** approve or reject everything pending on the page, or approve only
   rule hits at 90%+ confidence (check-digit-verified identifiers).
 - **Missed something?** Add a redaction by exact text, or pick whole lines.
 - **Release package** (only once every suggestion is decided): the redacted PDF, the schedule
   of documents, and an INTERNAL decision log. Before offering the PDF, the app re-reads it and
   blocks the download if any approved text can still be extracted.
+- **Pages the tool couldn't read** (such as scans) are marked "MANUAL REVIEW REQUIRED" in the
+  schedule, and the PDF download stays blocked until the officer confirms they checked them by
+  hand.
 
 ## Known issue: PyMuPDF version
 
@@ -122,9 +138,16 @@ raising the pin.
 | Agentaus integration, detection rules, evaluation | Abhay Singh Kahlon |
 | Review screen, redaction export, schedule | Shafaat Hussain Mohammed |
 
+## How this was built
+
+Developed with AI coding assistants: Claude, and Agentaus through Trellis Data's Claude Code
+bridge. We designed the features, reviewed every change, tested with the real Agentaus API, and
+fixed the issues that testing found. While setting up the bridge we found and fixed a Windows
+start-up bug: [pull request #75](https://github.com/chengyu2/agentaus_connector_for_claude_code/pull/75).
+
 ## Roadmap
 
-- [ ] Tune the Agentaus prompt on the samples (names of private individuals, deliberative text)
+- [ ] Measure and tune the Agentaus prompt on a labelled synthetic test set
 - [ ] Several documents in one request, with one combined schedule
 - [ ] Word documents, and scanned PDFs with locally run OCR
 - [ ] Accuracy evaluation on a labelled synthetic set (items caught and missed)
