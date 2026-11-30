@@ -142,7 +142,7 @@ st.caption("Suggests FOI redactions. An officer decides every one.")
 st.badge("Powered by Agentaus · data stays in Australia")
 
 if "suggestions" not in state:
-    st.info("Upload a PDF in the sidebar and press **Scan**. Try the files in `samples/`.")
+    st.info("Upload a PDF or click **Try the sample briefing note**, then press **Scan**.")
     st.stop()
 
 suggestions: list[Suggestion] = state.suggestions
@@ -173,7 +173,9 @@ with st.sidebar:
 
 
 # ---------- page view ----------
-page_index = st.number_input("Page", min_value=1, max_value=state.page_count, value=1, step=1) - 1
+page_col, _ = st.columns([1, 3])
+with page_col:
+    page_index = st.number_input("Page", min_value=1, max_value=state.page_count, value=1, step=1) - 1
 on_page = [s for s in suggestions if s.page == page_index]
 text = page_text(state.pdf, page_index)
 
@@ -187,16 +189,16 @@ with right:
     visible = [s for s in on_page if show == "All" or s.decision.value == show.lower()]
 
     c1, c2, c3 = st.columns(3)
-    if c1.button("Approve all pending", width="stretch", disabled=not pending[page_index]):
+    if c1.button("Approve all", width="stretch", disabled=not pending[page_index]):
         sync_widgets(set_decisions(suggestions, Decision.APPROVED, page=page_index))
         invalidate_export()
         st.rerun()
-    if c2.button("Reject all pending", width="stretch", disabled=not pending[page_index]):
+    if c2.button("Reject all", width="stretch", disabled=not pending[page_index]):
         sync_widgets(set_decisions(suggestions, Decision.REJECTED, page=page_index))
         invalidate_export()
         st.rerun()
     if c3.button(
-        "Approve rule hits ≥ 90%",
+        "Approve rule hits",
         width="stretch",
         help="Check-digit-verified identifiers and the like, on this page.",
         disabled=not pending[page_index],
