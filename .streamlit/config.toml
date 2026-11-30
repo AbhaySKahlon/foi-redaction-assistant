@@ -4,3 +4,11 @@ gatherUsageStats = false
 
 [server]
 maxUploadSize = 50
+
+[theme]
+# Professional look for an Australian Government tool.
+primaryColor = "#0A1B3F"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F0F2F5"
+textColor = "#1A1A1A"
+font = "Segoe UI"
