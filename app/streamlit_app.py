@@ -215,7 +215,7 @@ with right:
                         try:
                             with AgentausClient() as client:
                                 s.second_opinion = get_second_opinion(
-                                    client, s, page_text(state.pdf, s.page)
+                                    client, s, page_text(state.pdf, s.page), suggestions
                                 )
                         except (AgentausError, SecondOpinionError) as exc:
                             st.error(f"Second opinion unavailable: {exc}")

@@ -79,10 +79,19 @@ def _text(pdf: bytes) -> str:
 
 
 def test_request_contains_page_and_exemption_label():
-    request = build_request(_suggestion(), PAGE)
+    request = build_request(_suggestion(), PAGE, [])
     assert PAGE in request
     assert "Personal privacy" in request  # s47F label
     assert "she was on stress leave in February" in request
+
+
+def test_request_lists_other_suggestions_on_the_same_page_only():
+    target = _suggestion()
+    same_page = _suggestion(text="Jane Citizen")
+    other_page = _suggestion(text="Tom Lee").model_copy(update={"page": 1})
+    request = build_request(target, PAGE, [target, same_page, other_page])
+    assert "Jane Citizen (s47F, pending)" in request
+    assert "Tom Lee" not in request
 
 
 def test_get_second_opinion_parses_fenced_json():
@@ -98,7 +107,7 @@ def test_get_second_opinion_parses_fenced_json():
         return httpx.Response(200, json=_reply(reply))
 
     with _client(handler) as client:
-        opinion = get_second_opinion(client, _suggestion(), PAGE)
+        opinion = get_second_opinion(client, _suggestion(), PAGE, [])
     assert opinion.recommendation is Recommendation.REDACT_LESS
     assert opinion.narrower_text == "stress leave"
 

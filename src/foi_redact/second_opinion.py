@@ -23,6 +23,8 @@ and wants you to argue both sides of it. This is advice only; the officer still 
 
 Redact as little as possible: only what genuinely needs protection, and prefer the narrowest
 wording that still protects it.
+Take the other proposed redactions on the page into account: text already proposed for
+redaction is protected, so judge what else still needs it.
 
 Reply with JSON only, no prose, in exactly this shape:
 {{"recommendation": "...", "summary": "...", "case_for_redacting": "...",
@@ -42,15 +44,18 @@ class SecondOpinionError(RuntimeError):
     """The second opinion reply was not a JSON object or failed validation."""
 
 
-def build_request(suggestion: Suggestion, page_text: str) -> str:
-    """The user message: what is proposed, and the full page it comes from."""
+def build_request(suggestion: Suggestion, page_text: str, suggestions: list[Suggestion]) -> str:
+    """The user message: the proposal, the page, and the other proposals on it."""
     conditional = suggestion.exemption in CONDITIONAL
+    others = [o for o in suggestions if o.page == suggestion.page and o.id != suggestion.id]
+    other_lines = "\n".join(f"- {o.text} ({o.exemption.value}, {o.decision.value})" for o in others)
     return (
         f"Proposed redaction: {suggestion.text}\n"
         f"Category: {suggestion.category.value}\n"
         f"Exemption: {suggestion.exemption.value} - {EXEMPTION_LABELS[suggestion.exemption]}\n"
         f"Conditional exemption (public interest test applies): {'yes' if conditional else 'no'}\n"
-        f"Reason: {suggestion.reason}\n\n"
+        f"Reason: {suggestion.reason}\n"
+        f"Other proposed redactions on this page: {other_lines or 'none'}\n\n"
         f"Page text:\n{page_text}"
     )
 
@@ -80,10 +85,13 @@ def parse_opinion(reply: str, suggestion: Suggestion) -> SecondOpinion:
 
 
 def get_second_opinion(
-    client: AgentausClient, suggestion: Suggestion, page_text: str
+    client: AgentausClient,
+    suggestion: Suggestion,
+    page_text: str,
+    suggestions: list[Suggestion],
 ) -> SecondOpinion:
     """Ask Agentaus for a second opinion on one suggestion."""
-    reply = client.chat(SYSTEM_PROMPT, build_request(suggestion, page_text))
+    reply = client.chat(SYSTEM_PROMPT, build_request(suggestion, page_text, suggestions))
     return parse_opinion(reply, suggestion)
 
 
