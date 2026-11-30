@@ -145,3 +145,8 @@ def test_agentaus_errors_are_passed_on():
 def test_leak_check_ignores_rejected_suggestions_and_whitespace():
     letter = "We consulted the Department of Finance. Contact: 0412  345\n678."
     assert find_leaked_text(letter, SUGGESTIONS) == ["0412 345 678"]
+
+
+def test_leak_check_catches_approved_text_added_by_hand():
+    letter = "Please contact Ms Jane Citizen on 0412 345 678."
+    assert find_leaked_text(letter, SUGGESTIONS) == ["0412 345 678", "Ms Jane Citizen"]

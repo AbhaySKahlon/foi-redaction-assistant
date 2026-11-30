@@ -13,7 +13,7 @@ import streamlit as st
 
 from foi_redact.agentaus_client import AgentausClient, AgentausError
 from foi_redact.config import agentaus_configured
-from foi_redact.decision_letter import DecisionLetterError, draft_decision_letter
+from foi_redact.decision_letter import DecisionLetterError, draft_decision_letter, find_leaked_text
 from foi_redact.extract import locate, open_pdf
 from foi_redact.models import (
     EXEMPTION_LABELS,
@@ -391,9 +391,13 @@ if package is not None:
                     st.error(f"Could not draft the letter: {exc}")
         if state.get("letter"):
             edited = st.text_area("Draft letter (edit before sending)", state.letter, height=400)
+            leaked = find_leaked_text(edited, suggestions)
+            if leaked:
+                st.error("The edited letter contains redacted text. Remove it before downloading.")
             st.download_button(
                 "Download decision letter (TXT)",
                 edited,
                 file_name=f"{stem}_decision_letter_DRAFT.txt",
                 mime="text/plain",
+                disabled=bool(leaked),
             )
