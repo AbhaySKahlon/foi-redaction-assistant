@@ -25,15 +25,8 @@ PDF ─► extract text (local, PyMuPDF) ─┬─► rule detector (TFN, Medica
   handles the judgement calls and suggests an exemption with a reason.
 - **Names are followed up.** When a person's name is flagged, every later mention of their
   surname is suggested too, so "Ms Ramanathan" isn't missed after "Ms Priya Ramanathan".
-- **Pronouns are not names.** Pronouns (he, she, they, her and so on) and ordinary words are
-  never flagged, and never treated as surnames by the name follow-up.
 - **Model output is checked.** Replies must match a schema, and any "finding" whose text isn't
   actually on the page is dropped.
-- **Second opinion on demand.** For any suggestion, ask Agentaus to argue both sides of the
-  redaction: a recommendation, the case for redacting and for releasing, and the public interest
-  test for conditional exemptions. It takes the other proposed redactions on the same page into
-  account, so it judges what still needs protecting. Advice only; the officer still decides. If it
-  suggests narrower wording, one click shrinks the redaction to that text.
 - **Real redaction.** Text under each box is deleted (not just covered), and PDF metadata is wiped.
 - **Data stays in Australia.** Agentaus is the only external service called. Streamlit usage
   statistics are turned off in `.streamlit/config.toml`.
@@ -78,10 +71,10 @@ the app, including what to expect at each step, see [TESTING.md](TESTING.md).
 | `src/foi_redact/merge.py` | Removes duplicate and overlapping findings |
 | `src/foi_redact/names.py` | Safety net: finds later mentions of a flagged name (e.g. "Ms Ramanathan") |
 | `src/foi_redact/review.py` | Bulk decisions, context snippets, progress, manual and whole-line redactions |
-| `src/foi_redact/second_opinion.py` | Second opinion: Agentaus argues both sides of a proposed redaction |
 | `src/foi_redact/redact.py` | Applies approved redactions, wipes metadata |
 | `src/foi_redact/schedule.py` | Builds the schedule of documents |
 | `src/foi_redact/release.py` | Release package: redacted PDF, schedule, internal decision log, leak check |
+| `src/foi_redact/decision_letter.py` | Agentaus drafts the decision letter from the schedule (never the redacted text) |
 | `app/streamlit_app.py` | Review screen (thin layer over the package) |
 | `scripts/` | Sample generator and API key check |
 | `samples/` | Synthetic FOI-style PDFs (all details invented) |
@@ -99,6 +92,10 @@ the app, including what to expect at each step, see [TESTING.md](TESTING.md).
 - **Release package** (only once every suggestion is decided): the redacted PDF, the schedule
   of documents, and an INTERNAL decision log. Before offering the PDF, the app re-reads it and
   blocks the download if any approved text can still be extracted.
+- **Decision letter:** once the package passes its checks, Agentaus drafts the letter to the
+  applicant (decision, exemptions with reasons, review rights under s54B and s54S). It is sent
+  only the schedule, never the redacted text, and any draft that contains redacted text is
+  discarded. The officer edits the draft on screen and downloads it.
 
 ## Known issue: PyMuPDF version
 
