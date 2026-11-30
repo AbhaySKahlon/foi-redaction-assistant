@@ -87,6 +87,25 @@ def pending_by_page(suggestions: list[Suggestion], page_count: int) -> list[int]
     return counts
 
 
+def current_step(
+    has_document: bool,
+    scanned: bool,
+    pending: int,
+    package_ready: bool,
+    letter_ready: bool,
+) -> int:
+    """Which of the five workflow steps the officer is on (1 = upload … 5 = decision letter)."""
+    if not has_document:
+        return 1
+    if not scanned:
+        return 2
+    if pending > 0:
+        return 3
+    if package_ready or letter_ready:
+        return 5
+    return 4
+
+
 def manual_suggestion(
     page: int, text: str, boxes: list[Box], exemption: Exemption, reason: str
 ) -> Suggestion:

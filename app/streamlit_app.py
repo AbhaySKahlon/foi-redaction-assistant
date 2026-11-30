@@ -26,7 +26,14 @@ from foi_redact.models import (
 )
 from foi_redact.pipeline import scan_pdf
 from foi_redact.release import build_release_package
-from foi_redact.review import context, manual_suggestion, page_lines, pending_by_page, set_decisions
+from foi_redact.review import (
+    context,
+    current_step,
+    manual_suggestion,
+    page_lines,
+    pending_by_page,
+    set_decisions,
+)
 from foi_redact.second_opinion import SecondOpinionError, apply_narrower, get_second_opinion
 
 PREVIEW_COLOURS = {  # RGB 0-1
@@ -141,6 +148,24 @@ st.title("FOI Redaction Assistant")
 st.caption("Suggests FOI redactions. An officer decides every one.")
 st.badge("Powered by Agentaus · data stays in Australia")
 
+steps = ["Upload", "Scan", "Review", "Release", "Decision letter"]
+pending_count = (
+    sum(pending_by_page(state.suggestions, state.page_count)) if "suggestions" in state else 0
+)
+step = current_step(
+    has_document=upload is not None or state.get("sample_pdf") is not None,
+    scanned="suggestions" in state,
+    pending=pending_count,
+    package_ready=state.get("package") is not None,
+    letter_ready=False,
+)
+st.markdown(
+    " · ".join(
+        f"✓ {label}" if i < step else f"**{label}**" if i == step else label
+        for i, label in enumerate(steps, start=1)
+    )
+)
+
 if "suggestions" not in state:
     st.info("Upload a PDF or click **Try the sample briefing note**, then press **Scan**.")
     st.stop()
@@ -170,12 +195,16 @@ with st.sidebar:
     st.write(f"{decided} of {len(suggestions)} decided")
     for i, n in enumerate(pending):
         st.write(f"Page {i + 1}: " + (f"{n} to review" if n else "done"))
-
+    page_index = (
+        st.number_input("Page", min_value=1, max_value=state.page_count, value=1, step=1) - 1
+    )
 
 # ---------- page view ----------
 page_col, _ = st.columns([1, 3])
 with page_col:
-    page_index = st.number_input("Page", min_value=1, max_value=state.page_count, value=1, step=1) - 1
+    page_index = (
+        st.number_input("Page", min_value=1, max_value=state.page_count, value=1, step=1) - 1
+    )
 on_page = [s for s in suggestions if s.page == page_index]
 text = page_text(state.pdf, page_index)
 

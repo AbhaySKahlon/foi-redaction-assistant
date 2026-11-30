@@ -7,6 +7,7 @@ from foi_redact.pipeline import scan_pdf
 from foi_redact.release import build_release_package, find_leaks
 from foi_redact.review import (
     context,
+    current_step,
     manual_suggestion,
     page_lines,
     pending_by_page,
@@ -33,6 +34,30 @@ def test_bulk_decisions_respect_filters(sample_pdf):
 
     set_decisions(suggestions, Decision.REJECTED)  # only touches pending ones
     assert next(s for s in suggestions if s.text == "123 456 782").decision == Decision.APPROVED
+
+
+@pytest.mark.parametrize(
+    ("has_document", "scanned", "pending", "package_ready", "letter_ready", "expected"),
+    [
+        # 1: no document, whatever else is set
+        (False, False, 0, False, False, 1),
+        (False, True, 0, True, True, 1),
+        # 2: document loaded but not scanned
+        (True, False, 0, False, False, 2),
+        (True, False, 5, True, True, 2),
+        # 3: scanned with pending decisions
+        (True, True, 1, False, False, 3),
+        (True, True, 5, True, True, 3),
+        # 4: scanned, nothing pending, no package or letter yet
+        (True, True, 0, False, False, 4),
+        # 5: package ready, or letter ready
+        (True, True, 0, True, False, 5),
+        (True, True, 0, True, True, 5),
+        (True, True, 0, False, True, 5),
+    ],
+)
+def test_current_step(has_document, scanned, pending, package_ready, letter_ready, expected):
+    assert current_step(has_document, scanned, pending, package_ready, letter_ready) == expected
 
 
 def test_page_lines_and_whole_line_redaction():
