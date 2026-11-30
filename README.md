@@ -93,6 +93,7 @@ the app, including what to expect at each step, see [TESTING.md](TESTING.md).
 | `src/foi_redact/redact.py` | Applies approved redactions, wipes metadata |
 | `src/foi_redact/schedule.py` | Builds the schedule of documents |
 | `src/foi_redact/release.py` | Release package: redacted PDF, schedule, internal decision log, leak check |
+| `src/foi_redact/decision_letter.py` | Agentaus drafts the decision letter from the schedule (never the redacted text) |
 | `app/streamlit_app.py` | Review screen (thin layer over the package) |
 | `scripts/` | Sample generator and API key check |
 | `samples/` | Synthetic FOI-style PDFs (all details invented) |
@@ -112,6 +113,10 @@ the app, including what to expect at each step, see [TESTING.md](TESTING.md).
 - **Release package** (only once every suggestion is decided): the redacted PDF, the schedule
   of documents, and an INTERNAL decision log. Before offering the PDF, the app re-reads it and
   blocks the download if any approved text can still be extracted.
+- **Decision letter:** once the package passes its checks, Agentaus drafts the letter to the
+  applicant (decision, exemptions with reasons, review rights under s54B and s54S). It is sent
+  only the schedule, never the redacted text, and any draft that contains redacted text is
+  discarded. The officer edits the draft on screen and downloads it.
 - **Pages the tool couldn't read** (such as scans) are marked "MANUAL REVIEW REQUIRED" in the
   schedule, and the PDF download stays blocked until the officer confirms they checked them by
   hand.
