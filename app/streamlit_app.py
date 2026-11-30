@@ -13,6 +13,7 @@ import streamlit as st
 
 from foi_redact.agentaus_client import AgentausClient, AgentausError
 from foi_redact.config import agentaus_configured
+from foi_redact.decision_letter import DecisionLetterError, draft_decision_letter, find_leaked_text
 from foi_redact.extract import locate, open_pdf
 from foi_redact.models import (
     EXEMPTION_LABELS,
@@ -25,6 +26,7 @@ from foi_redact.models import (
 from foi_redact.pipeline import scan_pdf
 from foi_redact.release import build_release_package
 from foi_redact.review import context, manual_suggestion, page_lines, pending_by_page, set_decisions
+from foi_redact.schedule import build_schedule
 from foi_redact.second_opinion import SecondOpinionError, apply_narrower, get_second_opinion
 
 PREVIEW_COLOURS = {  # RGB 0-1
@@ -56,6 +58,7 @@ def sync_widgets(changed: list[Suggestion]) -> None:
 
 def invalidate_export() -> None:
     state.pop("package", None)
+    state.pop("letter", None)
 
 
 @st.cache_data(show_spinner=False)
@@ -354,3 +357,47 @@ if package is not None:
         help="Contains the redacted text. Keep on file; never release.",
         width="stretch",
     )
+
+
+# ---------- decision letter (Agentaus) ----------
+if package is not None:
+    st.divider()
+    st.subheader("Decision letter")
+    st.caption(
+        "Agentaus drafts the letter to the applicant from the schedule only. "
+        "It never sees the redacted text. Edit and check the draft before it is signed."
+    )
+    ready = package.safe_to_release and manually_checked
+    if not agentaus_configured():
+        st.info("Add AGENTAUS_API_KEY to .env to draft the decision letter with Agentaus.")
+    elif not ready:
+        st.info("Resolve the checks above before drafting the decision letter.")
+    else:
+        reference = st.text_input("Request reference (optional)", placeholder="e.g. FOI 26/123")
+        if st.button("Draft decision letter with Agentaus"):
+            rows = build_schedule(state.file_name, state.page_count, suggestions, state.unchecked)
+            with st.spinner("Agentaus is drafting the letter…"):
+                try:
+                    with AgentausClient() as client:
+                        state.letter = draft_decision_letter(
+                            client,
+                            state.file_name,
+                            rows,
+                            suggestions,
+                            manually_reviewed=manually_checked,
+                            reference=reference,
+                        )
+                except (AgentausError, DecisionLetterError) as exc:
+                    st.error(f"Could not draft the letter: {exc}")
+        if state.get("letter"):
+            edited = st.text_area("Draft letter (edit before sending)", state.letter, height=400)
+            leaked = find_leaked_text(edited, suggestions)
+            if leaked:
+                st.error("The edited letter contains redacted text. Remove it before downloading.")
+            st.download_button(
+                "Download decision letter (TXT)",
+                edited,
+                file_name=f"{stem}_decision_letter_DRAFT.txt",
+                mime="text/plain",
+                disabled=bool(leaked),
+            )
